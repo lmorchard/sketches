@@ -1,0 +1,5 @@
+dist/
+node_modules/
+.pagefind/
+*.log
+.DS_Store
