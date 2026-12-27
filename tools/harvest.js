@@ -72,28 +72,125 @@ function makeCard(sketchDir, cardData) {
   );
 }
 
+// Shared trees and site-chrome files that live at the sketches/ root after
+// harvest and that sketches reference via climbing relative paths. In the
+// SOURCE gh-pages checkout these sit at the repo root (SRC/lib, SRC/vendor,
+// SRC/index.css, ...), so a climbing ref is "shared" when it resolves to a
+// path under SRC whose first segment is one of these names.
+const SHARED_TREES = ["assets", "lib", "vendor", "dist", "fonts", "images"];
+const SITE_CHROME = ["index.css", "sketch.css", "twiddles.js", "p5-utils.js"];
+
+function rewriteRef(ref, srcDir, newDepth) {
+  if (/^https?:/.test(ref)) return null;
+  const resolved = path.normalize(path.join(SRC, srcDir, ref));
+  const rel = path.relative(SRC, resolved);
+  if (rel.startsWith("..")) return null;
+  const parts = rel.split(path.sep);
+  const first = parts[0];
+  const isTree = SHARED_TREES.includes(first);
+  const isChrome = SITE_CHROME.includes(first);
+  if (!isTree && !isChrome) return null;
+  // twiddles.js / p5-utils.js live under SRC/sketches/, not SRC root.
+  if (first === "twiddles.js" || first === "p5-utils.js") {
+    return "../".repeat(newDepth) + "sketches/" + first;
+  }
+  return "../".repeat(newDepth) + parts.join("/");
+}
+
 function harvestSketch(name, srcSketch, cardData) {
-  // name is like "09/flocking-boids"; the year dir already carries the year,
-  // so the folder slug is just the leaf name.
+  // name is like "09/flocking-boids" or "2021/codesketchtober/day01". The year
+  // dir already carries the year, so the slug is the leaf path below it, with
+  // "/" kept so nesting depth (and thus relative-ref depth) is preserved.
   const segs = name.split("/").filter(Boolean);
-  const flat = segs[segs.length - 1];
-  const dest = path.join(DEST_ROOT, flat);
+  const rel = segs[0] === YEAR ? segs.slice(1) : segs;
+  const dest = path.join(DEST_ROOT, rel.join("/"));
   if (fs.existsSync(dest)) {
     console.log("skip (exists):", dest);
     return;
   }
-  // Only copy the sketch's own files (HTML), not a shared assets tree.
-  fs.mkdirSync(dest, { recursive: true });
-  for (const entry of fs.readdirSync(srcSketch, { withFileTypes: true })) {
-    if (entry.isFile()) {
-      const s = path.join(srcSketch, entry.name);
-      const d = path.join(dest, entry.name);
-      fs.copyFileSync(s, d);
-      rewriteFile(d, BASE);
+  const depth = 1 + rel.length; // climbs from sketches/<year>/<rel...>/ to sketches/
+
+  // Copy the sketch's own tree verbatim first.
+  copyTree(srcSketch, dest, null);
+
+  // Rewrite HTML files: resolve each climbing ref against the source location,
+  // rewrite if it lands in a shared tree.
+  const relDir = (absDir) => path.relative(SRC, absDir);
+  const rewriteHtml = (srcFile, destFile) => {
+    if (!fs.existsSync(srcFile)) return;
+    const srcDir = relDir(path.dirname(srcFile));
+    let text = fs.readFileSync(srcFile, "utf8");
+    const refRe = /(["'])((?:\.\.\/)+[^"']+)\1/g;
+    text = text.replace(refRe, (whole, q, ref) => {
+      const rewritten = rewriteRef(ref, srcDir, depth);
+      return rewritten ? q + rewritten + q : whole;
+    });
+    fs.writeFileSync(destFile, text);
+  };
+  const srcHtmlFile = path.join(srcSketch, "index.html");
+  const destHtmlFile = path.join(dest, "index.html");
+  if (fs.existsSync(srcHtmlFile)) rewriteHtml(srcHtmlFile, destHtmlFile);
+
+  // Now walk the JS module graph and rewrite every climbing ref that points at
+  // a shared tree, resolving each against its ORIGINAL source location.
+  const seen = new Set();
+  const walkJs = (srcFile, destFile) => {
+    if (seen.has(destFile)) { return; }
+    seen.add(destFile);
+    if (!/\.(js|mjs)$/.test(srcFile) || !fs.existsSync(srcFile)) return;
+    // Only rewrite files that live inside this sketch's own dest tree; refs
+    // that resolve into shared trees are rewritten in place, not followed.
+    if (!destFile.startsWith(dest + path.sep))return;
+    const srcDir = relDir(path.dirname(srcFile));
+    let text = fs.readFileSync(srcFile, "utf8");
+    // Collect sibling imports from the ORIGINAL text before rewriting, so the
+    // follow-up resolution uses source-relative paths, not rewritten ones.
+    const origImports = [...text.matchAll(/(?:from|import)\s*["'](\.[^"']+)["']/g)].map((m) => m[1]);
+    const refRe = /(["'])((?:\.\.\/)+[^"']+)\1/g;
+    text = text.replace(refRe, (whole, q, ref) => {
+      const rewritten = rewriteRef(ref, srcDir, depth);
+      return rewritten ? q + rewritten + q : whole;
+    });
+    fs.writeFileSync(destFile, text);
+    // Follow sibling imports within the sketch (resolve against source dir).
+    const base = path.dirname(destFile);
+    for (const ref of origImports) {
+      const srcTarget = path.normalize(path.join(SRC, srcDir, ref));
+      const destTarget = path.normalize(path.join(base, ref));
+      if (fs.existsSync(srcTarget) && fs.statSync(srcTarget).isFile()) {
+        walkJs(srcTarget, destTarget);
+      }
+    }
+  };
+  // Entry points: every js file the sketch's HTML loads, plus index.js.
+  const entryHtml = path.join(dest, "index.html");
+  const srcHtml = path.join(srcSketch, "index.html");
+  if (fs.existsSync(srcHtml)) {
+    const html = fs.readFileSync(srcHtml, "utf8");
+    for (const m of html.matchAll(/<script[^>]+src="(\.[^"]+)"/g)) {
+      const srcJs = path.normalize(path.join(srcSketch, m[1]));
+      const destJs = path.normalize(path.join(dest, m[1]));
+      walkJs(srcJs, destJs);
     }
   }
+  const idxJs = path.join(dest, "index.js");
+  if (fs.existsSync(idxJs)) walkJs(path.join(srcSketch, "index.js"), idxJs);
+
   makeCard(dest, cardData);
-  console.log("harvested:", dest);
+  console.log("harvested:", dest, `(depth ${depth})`);
+}
+
+function copyTree(src, dest, onFile) {
+  fs.mkdirSync(dest, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, entry.name);
+    const d = path.join(dest, entry.name);
+    if (entry.isDirectory()) copyTree(s, d, onFile);
+    else {
+      fs.copyFileSync(s, d);
+      if (onFile) onFile(d);
+    }
+  }
 }
 
 // Parse metadata out of the source gallery index.html for each sketch link.
@@ -153,12 +250,14 @@ for (const entry of fs.readdirSync(SRC_SKETCHES, { withFileTypes: true })) {
     const hasIndex = fs.existsSync(path.join(d, "index.html"));
     if (hasIndex) {
       const full = path.relative(SRC_SKETCHES, d);
-      // Slug key = last two segments (e.g. "09/flocking-boids") to match meta.
+      // Slug = path below the year segment, nesting preserved (e.g.
+      // "2021/codesketchtober/day01" -> "codesketchtober/day01").
       const segs = full.split("/").filter(Boolean);
-      const rel = segs.slice(-2).join("/");
+      const rel = (segs[0] === YEAR ? segs.slice(1) : segs).join("/");
       if (WHICH === "all" || WHICH === full || WHICH === segs[segs.length - 1]) {
-        const card = meta[rel] || {};
-        harvestSketch(rel, d, {
+        // meta keys are last-two-segments; try both the full rel and that key.
+        const card = meta[rel] || meta[segs.slice(-2).join("/")] || {};
+        harvestSketch(rel || segs[segs.length - 1], d, {
           title: card.title || segs[segs.length - 1],
           description: card.description || "",
           date: card.date || YEAR + "-01-01",
@@ -177,26 +276,15 @@ for (const entry of fs.readdirSync(SRC_SKETCHES, { withFileTypes: true })) {
   walk(srcSketch);
 }
 
-// Copy the shared top-level assets/ tree (Vite hashed bundles) to the sketches
-// ROOT (beside the year dir) so each sketch's ../assets/... references resolve.
-const SRC_ASSETS = path.join(SRC, "assets");
-if (fs.existsSync(SRC_ASSETS)) {
-  const destAssets = path.join(ROOT, "sketches", "assets");
-  copyDir(SRC_ASSETS, destAssets);
-  // Inside the assets bundles, refs are sibling-relative (same dir), so strip
-  // the absolute repo base entirely rather than prefixing "../".
-  const walkAssets = (d) => {
-    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-      const p = path.join(d, e.name);
-      if (e.isDirectory()) walkAssets(p);
-      else if (/\.(js|css|html|json)$/.test(e.name)) {
-        let text = fs.readFileSync(p, "utf8");
-        const before = text;
-        if (BASE) text = text.split(BASE).join("");
-        if (text !== before) fs.writeFileSync(p, text);
-      }
-    }
-  };
-  walkAssets(destAssets);
-  console.log("copied shared assets/ tree to sketches/assets/");
+// Copy shared top-level trees that sketches reference via relative paths.
+for (const tree of SHARED_TREES) {
+  const srcTree = path.join(SRC, tree);
+  if (!fs.existsSync(srcTree)) continue;
+  const destTree = path.join(ROOT, "sketches", tree);
+  if (fs.existsSync(destTree)) {
+    console.log(`shared tree already present, skipping: ${tree}/`);
+    continue;
+  }
+  copyDir(srcTree, destTree);
+  console.log(`copied shared tree: ${tree}/ -> sketches/${tree}/`);
 }

@@ -1,0 +1,9 @@
+{
+  "title": "Color picker",
+  "description": "A color picker is handy, sometimes.",
+  "date": "2021-10-08",
+  "tags": [],
+  "preview": "images/presentation-svgrepo-com.svg",
+  "source": "https://github.com/lmorchard/sketches-v01/tree/main/src/sketches/utils/colorpicker/",
+  "entry": "index.html"
+}

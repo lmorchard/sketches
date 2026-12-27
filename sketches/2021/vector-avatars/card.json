@@ -1,0 +1,9 @@
+{
+  "title": "Vector Avatars",
+  "description": "Avatars in absence of raster graphics",
+  "date": "2021-11-22",
+  "tags": [],
+  "preview": "sketches/2021/vector-avatars/avatars.png",
+  "source": "https://github.com/lmorchard/sketches-v01/tree/main/src/sketches/2021/vector-avatars/",
+  "entry": "index.html"
+}
