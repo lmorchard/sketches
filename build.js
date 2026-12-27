@@ -131,47 +131,12 @@ function main() {
   }
 
   const sketches = findCards(SKETCHES_DIR);
-  for (const s of sketches) {
-    copyDir(s.dir, path.join(DIST, s.rel));
-  }
 
-  // Copy any shared, non-sketch asset trees (e.g. a Vite assets/ folder that
-  // sketches reference via ../assets/). Such a tree is a top-level entry under
-  // sketches/ that is NOT a sketch folder (no card.json) and contains only
-  // static asset files. We place it at the sketches root of dist/ AND, to make
-  // ../assets/ resolve from a sketch nested under a year dir, also drop a copy
-  // inside each year dir. The reference depth is whatever the sketch author
-  // baked in; we cover the common cases by mirroring the tree one level up from
-  // every sketch folder that uses a ../assets/ style reference.
-  const sharedAssets = [];
-  for (const entry of fs.readdirSync(SKETCHES_DIR, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const sub = path.join(SKETCHES_DIR, entry.name);
-    if (fs.existsSync(path.join(sub, "card.json"))) continue; // a sketch
-    const files = fs.readdirSync(sub);
-    const looksLikeAssets =
-      files.length > 0 &&
-      files.every((f) =>
-        /\.(js|css|png|jpg|jpeg|gif|svg|webp|mp4|webm|ogg|mp3|wav|json|html)$/i.test(f)
-      );
-    if (looksLikeAssets) sharedAssets.push(entry.name);
-  }
-  for (const name of sharedAssets) {
-    // Place the tree inside each year dir so ../assets/ from a sketch resolves.
-    // (If a sketch ever sits directly at the sketches root, its own folder copy
-    // already carries whatever it needs; the year-dir mirror covers the nested
-    // case, which is the convention.)
-    let placed = false;
-    for (const s of sketches) {
-      const yearDir = path.dirname(path.join(DIST, s.rel));
-      const target = path.join(yearDir, name);
-      if (!fs.existsSync(target)) {
-        copyDir(path.join(SKETCHES_DIR, name), target);
-        placed = true;
-      }
-    }
-    if (placed) console.log(`copied shared asset tree: ${name}/`);
-  }
+  // Mirror the entire sketches/ tree verbatim into dist/. This preserves
+  // whatever relative structure the sketches assume (shared assets/, nested
+  // vendor/ deps, wasm siblings) without the generator guessing at it. The
+  // generator's only job beyond copying is rendering the index.
+  copyDir(SKETCHES_DIR, DIST);
 
   fs.writeFileSync(path.join(DIST, "index.html"), renderIndex(sketches));
   console.log(`built dist/ with ${sketches.length} sketches`);

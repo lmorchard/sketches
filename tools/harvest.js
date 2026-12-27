@@ -46,10 +46,11 @@ function rewriteFile(file, prefix) {
   if (!/\.(html|js|css|json)$/.test(file)) return;
   let text = fs.readFileSync(file, "utf8");
   const before = text;
-  // Replace the absolute repo base with a relative prefix that points from a
-  // sketch folder up to the sketches root (where shared assets/ lives).
+  // Sketch folders live at sketches/<year>/<slug>/, so a reference to a shared
+  // tree beside the year dirs (sketches/assets/) needs "../../" to climb out of
+  // both the slug and the year dir.
   if (prefix) {
-    text = text.split(prefix).join("../");
+    text = text.split(prefix).join("../../");
   }
   if (text !== before) fs.writeFileSync(file, text);
 }
