@@ -7,7 +7,7 @@
     "generative",
     "web-components"
   ],
-  "preview": "",
+  "preview": "preview.png",
   "source": "https://github.com/lmorchard/sketches-v03/tree/main/src/sketches/HuntingHorizon",
   "entry": "index.html"
 }

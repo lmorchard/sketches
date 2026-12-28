@@ -7,7 +7,7 @@
     "generative",
     "avatars"
   ],
-  "preview": "",
+  "preview": "preview.png",
   "source": "https://github.com/lmorchard/sketches-v03/tree/main/src/sketches/VectorAvatar",
   "entry": "index.html"
 }

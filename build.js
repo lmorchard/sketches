@@ -122,9 +122,11 @@ function main() {
   rmrf(DIST);
   fs.mkdirSync(DIST, { recursive: true });
 
-  // Copy site chrome (css, search script) into dist/.
+  // Copy site chrome (css, scripts) into dist/. layout.html is a build-time
+  // template, not site content — never serve it.
   if (fs.existsSync(SITE_DIR)) {
     for (const f of fs.readdirSync(SITE_DIR)) {
+      if (f === "layout.html") continue;
       const s = path.join(SITE_DIR, f);
       if (fs.statSync(s).isFile()) fs.copyFileSync(s, path.join(DIST, f));
       else if (f === "pagefind") copyDir(s, path.join(DIST, "pagefind"));

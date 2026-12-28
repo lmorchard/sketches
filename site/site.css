@@ -1,92 +1,176 @@
+/* sketches.lmorchard.com — gallery-specific styles.
+ *
+ * The design foundation (tokens, sheet, branding, outpost nav, focus, motion)
+ * lives in outpost.css, vendored verbatim from lmorchard/outpost-design.
+ * This file only adds what the gallery needs on top: the card grid, thumb
+ * wells, tag chips, search input, and the sketches accent hue.
+ */
+
+/* The sketches accent: lime — generative art, code, growth.
+   Overriding the default violet accent re-tints the whole surface
+   atmosphere via the color-mix() token chain in outpost.css. */
 :root {
-  --bg: #11131a;
-  --fg: #e8e8ea;
-  --muted: #9aa0ad;
-  --card: #1a1d27;
-  --line: #2a2e3a;
-  --accent: #d9a441;
+  --theme-accent: #50fa7b;
+  --theme-accent-hover: #8be9fd;
 }
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--fg);
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
-  line-height: 1.5;
-}
-header {
-  padding: 2rem 1.5rem 1rem;
-  border-bottom: 1px solid var(--line);
-}
-header h1 {
-  margin: 0;
-  font-size: 1.6rem;
-  letter-spacing: 0.02em;
-}
-.sub { color: var(--muted); margin: 0.25rem 0 1rem; }
-#search {
-  width: 100%;
-  max-width: 30rem;
-  padding: 0.5rem 0.75rem;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  color: var(--fg);
-  font: inherit;
-}
-main { padding: 1.5rem; }
+
+/* --- Gallery grid ------------------------------------------------------- */
+
 .gallery {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 1.1rem;
 }
+
 .card {
-  background: var(--card);
-  border: 1px solid var(--line);
+  background: var(--theme-card-bg);
+  border: 1px solid var(--theme-border);
   border-radius: 6px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  transition: border-color 0.18s, transform 0.18s, background-color 0.18s;
 }
-.card .image { display: block; }
+
+.card:hover {
+  border-color: var(--theme-accent);
+  background: var(--theme-card-hover-bg);
+  transform: translateY(-2px);
+}
+
+.card .image {
+  display: block;
+  text-decoration: none;
+}
+
 .thumb {
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
   display: block;
-  background: #000;
+  background: var(--theme-surface-well);
 }
+
 .thumb-empty {
   display: grid;
   place-items: center;
-  color: var(--muted);
-  font-size: 0.8rem;
+  aspect-ratio: 16 / 9;
+  color: var(--theme-text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  background:
+    repeating-linear-gradient(
+      45deg,
+      transparent 0 10px,
+      color-mix(in srgb, var(--theme-accent) 4%, transparent) 10px 20px
+    ),
+    var(--theme-surface-well);
 }
-.meta { padding: 0.75rem; }
+
+.meta {
+  padding: 0.8rem 0.9rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
 .title {
-  color: var(--accent);
+  color: var(--theme-text);
   text-decoration: none;
   font-weight: 600;
+  font-size: 1.02rem;
 }
-.title:hover { text-decoration: underline; }
-.desc { color: var(--fg); margin: 0.25rem 0; font-size: 0.9rem; }
-time { color: var(--muted); font-size: 0.8rem; }
+
+.title:hover {
+  color: var(--theme-accent-hover);
+  text-decoration: underline;
+}
+
+.desc {
+  color: var(--theme-text-muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+time {
+  color: var(--theme-text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
 .tag {
   display: inline-block;
   margin: 0.25rem 0.25rem 0 0;
-  padding: 0.1rem 0.4rem;
-  font-size: 0.75rem;
-  background: var(--bg);
-  border: 1px solid var(--line);
+  padding: 0.1rem 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  background: var(--theme-tag-bg);
+  border: 1px solid var(--theme-border);
   border-radius: 3px;
-  color: var(--muted);
+  color: var(--theme-tag-text);
 }
+
 .source {
   display: inline-block;
-  margin-top: 0.4rem;
-  font-size: 0.8rem;
-  color: var(--muted);
+  margin-top: 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--hue-cyan);
+  text-decoration: none;
+}
+
+.source:hover {
+  text-decoration: underline;
+}
+
+/* --- Gallery header ------------------------------------------------------ */
+
+header.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.sub {
+  color: var(--theme-text-muted);
+  margin: 0 0 1.2rem;
+  font-size: 0.95rem;
+}
+
+#search {
+  width: 100%;
+  max-width: 28rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--theme-surface-well);
+  border: 1px solid var(--theme-border);
+  border-radius: 4px;
+  color: var(--theme-text);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+#search:focus {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 1px;
+  border-color: var(--theme-accent);
+}
+
+#search::placeholder {
+  color: var(--theme-text-faint);
 }
