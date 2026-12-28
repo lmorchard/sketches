@@ -113,14 +113,16 @@ function garnishEntry(sketch) {
     <a href="${root}" style="margin-left:auto;color:#797593;text-decoration:none;">← back to gallery</a>
   </div>`;
 
-  // Offset rules, injected as a <style> in the head (with the OG tags):
-  // body gets padding so the static bar pushes content down; fixed/absolute
-  // full-viewport elements (tweakpane at top:8px, v03 controls at top:30px,
-  // canvases sized to 100vh) get their top offset raised past the bar via
-  // calc(). CSS handles every case at once — no runtime measuring.
+  // Offset rule for absolutely/fixed positioned full-viewport elements
+  // (tweakpane at top:8px, v03 controls at top:30px): the marker pass tags
+  // them and this calc() raises them past the bar, preserving their own
+  // intended top. NOTE: no body padding here — the bar is static in flow,
+  // so normal content already sits below it; padding would displace the
+  // bar itself and absolutely-positioned elements ignore body padding
+  // entirely anyway.
   const offsetCss = `
   <style data-sketch-gallery-offset>
-    body { padding-top: var(--sg-bar-h, 30px); }
+    body { margin: 0; }
     [data-sketch-gallery-fixed] { top: calc(var(--sg-bar-h, 30px) + var(--sg-el-top, 0px)) !important; }
   </style>`;
   // Mark full-viewport elements with a tiny runtime pass (CSS alone can't
