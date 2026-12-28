@@ -77,6 +77,12 @@ function garnishEntry(sketch) {
   html = html.replace(/<meta\b[^>]*\bproperty=["']og:[^"']*["'][^>]*>/gi, "");
   html = html.replace(/<meta\b[^>]*\bname=["']twitter:card["'][^>]*>/gi, "");
 
+  // Retire the old v01 chrome: lib/sketch.js injects a floating
+  // ⇧/ⓘ nav bar that duplicates the gallery header bar (and its
+  // home button points at the dead rel=top link). Strip the script tag
+  // so the artifacts stay frozen but the dist copies skip the old nav.
+  html = html.replace(/<script\b[^>]*\bsrc=["'][^"']*lib\/sketch\.js["'][^>]*><\/script>/gi, "");
+
   const title = sketch.card.title || entryName;
   const desc = sketch.card.description || "";
   // Preview URL: absolute so social crawlers can fetch it.
@@ -117,6 +123,40 @@ function garnishEntry(sketch) {
   } else {
     html = bar + html;
   }
+  // The gallery bar is fixed at top:0, ~30px tall. Sketches that pin their
+  // own UI to the top (tweakpane at top:8px, v03 back-links/toggles at
+  // top:30px) would be covered. CSS can't conditionally match computed
+  // top offsets, so a tiny runtime pass shifts any fixed element the bar
+  // would overlap. Dist-only; artifacts stay frozen.
+  const yieldScript = `
+  <script data-sketch-gallery-yield>
+    (function () {
+      var BAR_H = 32;
+      function yieldToBar() {
+        var bar = document.querySelector('[data-sketch-gallery]');
+        if (!bar) return;
+        document.querySelectorAll('body *').forEach(function (el) {
+          if (el === bar || el.contains(bar) || bar.contains(el)) return;
+          var cs = getComputedStyle(el);
+          if (cs.position !== 'fixed') return;
+          var top = parseFloat(cs.top);
+          if (isNaN(top)) return;
+          // Only adjust elements pinned near the top that the bar covers.
+          if (top >= 0 && top < BAR_H) {
+            el.style.top = (BAR_H + 2) + 'px';
+          }
+        });
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { setTimeout(yieldToBar, 50); });
+      } else {
+        setTimeout(yieldToBar, 50);
+      }
+      // Re-run after late injections (tweakpane panels mount async).
+      setTimeout(yieldToBar, 500);
+    })();
+  </script>`;
+  html = html.replace(/<body([^>]*)>/, (m, attrs) => `<body${attrs}>${yieldScript}${bar}`);
   fs.writeFileSync(entryPath, html);
 }
 
