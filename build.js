@@ -99,64 +99,73 @@ function garnishEntry(sketch) {
     `<meta name="twitter:card" content="${ogImage ? "summary_large_image" : "summary"}">`,
   ].filter(Boolean).join("\n    ");
 
-  // Header bar: identifies the page as part of the sketches outpost.
-  // Depth-crawled back to the gallery root.
+  // Header bar: a single static bar that pushes the whole page down,
+  // rather than floating over content. The bar sets --sg-bar-h on <html>;
+  // injected CSS below applies it to body padding and to any full-viewport
+  // element (fixed/absolute) whose top edge would otherwise sit under it.
   const depth = sketch.rel.split("/").length; // e.g. 2021/balls -> 2
   const root = "../".repeat(depth);
   const bar = `
-  <div data-sketch-gallery style="position:fixed;top:0;left:0;right:0;z-index:9999;display:flex;align-items:center;gap:10px;padding:6px 14px;background:color-mix(in srgb, var(--theme-sheet-bg, #1e1b29) 92%, transparent);border-bottom:1px solid var(--theme-border, #353147);backdrop-filter:blur(6px);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;">
+  <div data-sketch-gallery style="display:flex;align-items:center;gap:10px;padding:6px 14px;background:color-mix(in srgb, var(--theme-sheet-bg, #1e1b29) 92%, transparent);border-bottom:1px solid var(--theme-border, #353147);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;">
     <a href="${root}" style="color:#50fa7b;text-decoration:none;font-weight:600;">🎨 sketches.lmorchard.com</a>
     <span style="color:#797593;">/</span>
     <span style="color:#b9b5ce;">${esc(title)}</span>
     <a href="${root}" style="margin-left:auto;color:#797593;text-decoration:none;">← back to gallery</a>
   </div>`;
 
-  if (html.includes("</head>")) {
-    html = html.replace("</head>", `    ${ogTags}\n  </head>`);
-  } else if (html.includes("<head>")) {
-    html = html.replace("<head>", `<head>\n    ${ogTags}`);
-  } else {
-    html = ogTags + "\n" + html;
-  }
-  if (html.includes("<body")) {
-    html = html.replace(/<body([^>]*)>/, (m, attrs) => `<body${attrs}>${bar}`);
-  } else {
-    html = bar + html;
-  }
-  // The gallery bar is fixed at top:0, ~30px tall. Sketches that pin their
-  // own UI to the top (tweakpane at top:8px, v03 back-links/toggles at
-  // top:30px) would be covered. CSS can't conditionally match computed
-  // top offsets, so a tiny runtime pass shifts any fixed element the bar
-  // would overlap. Dist-only; artifacts stay frozen.
-  const yieldScript = `
-  <script data-sketch-gallery-yield>
+  // Offset rules, injected as a <style> in the head (with the OG tags):
+  // body gets padding so the static bar pushes content down; fixed/absolute
+  // full-viewport elements (tweakpane at top:8px, v03 controls at top:30px,
+  // canvases sized to 100vh) get their top offset raised past the bar via
+  // calc(). CSS handles every case at once — no runtime measuring.
+  const offsetCss = `
+  <style data-sketch-gallery-offset>
+    body { padding-top: var(--sg-bar-h, 30px); }
+    [data-sketch-gallery-fixed] { top: calc(var(--sg-bar-h, 30px) + var(--sg-el-top, 0px)) !important; }
+  </style>`;
+  // Mark full-viewport elements with a tiny runtime pass (CSS alone can't
+  // match "fixed AND near the top"): anything fixed/absolute with a top
+  // edge under the bar gets [data-sketch-gallery-fixed], which the style
+  // above offsets via calc, preserving its own intended top value.
+  const markerScript = `
+  <script data-sketch-gallery-marker>
     (function () {
-      var BAR_H = 32;
-      function yieldToBar() {
-        var bar = document.querySelector('[data-sketch-gallery]');
-        if (!bar) return;
+      var BAR_H = 30;
+      function mark() {
         document.querySelectorAll('body *').forEach(function (el) {
-          if (el === bar || el.contains(bar) || bar.contains(el)) return;
+          if (el.hasAttribute('data-sketch-gallery')) return;
           var cs = getComputedStyle(el);
-          if (cs.position !== 'fixed') return;
+          if (cs.position !== 'fixed' && cs.position !== 'absolute') return;
+          if (el.hasAttribute('data-sketch-gallery-fixed')) return;
           var top = parseFloat(cs.top);
-          if (isNaN(top)) return;
-          // Only adjust elements pinned near the top that the bar covers.
-          if (top >= 0 && top < BAR_H) {
-            el.style.top = (BAR_H + 2) + 'px';
+          if (!isNaN(top) && top >= 0 && top < BAR_H) {
+            el.style.setProperty('--sg-el-top', cs.top);
+            el.setAttribute('data-sketch-gallery-fixed', '');
           }
         });
       }
       if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function () { setTimeout(yieldToBar, 50); });
+        document.addEventListener('DOMContentLoaded', function () { setTimeout(mark, 30); });
       } else {
-        setTimeout(yieldToBar, 50);
+        setTimeout(mark, 30);
       }
-      // Re-run after late injections (tweakpane panels mount async).
-      setTimeout(yieldToBar, 500);
+      setTimeout(mark, 400);
     })();
   </script>`;
-  html = html.replace(/<body([^>]*)>/, (m, attrs) => `<body${attrs}>${yieldScript}${bar}`);
+
+  if (html.includes("</head>")) {
+    html = html.replace("</head>", `    ${ogTags}${offsetCss}\n  </head>`);
+  } else if (html.includes("<head>")) {
+    html = html.replace("<head>", `<head>\n    ${ogTags}${offsetCss}`);
+  } else {
+    html = ogTags + offsetCss + "\n" + html;
+  }
+  // Single insertion point: marker script + bar together, right after <body>.
+  if (html.includes("<body")) {
+    html = html.replace(/<body([^>]*)>/, (m, attrs) => `<body${attrs}>${markerScript}${bar}`);
+  } else {
+    html = markerScript + bar + html;
+  }
   fs.writeFileSync(entryPath, html);
 }
 
