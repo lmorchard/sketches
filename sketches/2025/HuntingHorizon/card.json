@@ -1,0 +1,13 @@
+{
+  "title": "The Hunting Horizon",
+  "description": "A generative seascape where birds hunt fish across a shifting horizon, built with p5.js as a custom element.",
+  "date": "2025-06-15",
+  "tags": [
+    "p5.js",
+    "generative",
+    "web-components"
+  ],
+  "preview": "",
+  "source": "https://github.com/lmorchard/sketches-v03/tree/main/src/sketches/HuntingHorizon",
+  "entry": "index.html"
+}

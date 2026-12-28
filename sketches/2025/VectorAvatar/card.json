@@ -1,0 +1,13 @@
+{
+  "title": "Vector Avatars II",
+  "description": "A second take on procedural vector avatars, built with Pixi.js and seeded randomness.",
+  "date": "2025-06-15",
+  "tags": [
+    "pixi.js",
+    "generative",
+    "avatars"
+  ],
+  "preview": "",
+  "source": "https://github.com/lmorchard/sketches-v03/tree/main/src/sketches/VectorAvatar",
+  "entry": "index.html"
+}
