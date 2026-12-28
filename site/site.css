@@ -149,13 +149,24 @@ header.site-header {
 
 .sub {
   color: var(--theme-text-muted);
-  margin: 0 0 1.2rem;
+  margin: 0;
   font-size: 0.95rem;
+}
+
+.tagline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.2rem;
 }
 
 #search {
   width: 100%;
   max-width: 28rem;
+  flex: 0 1 28rem;
+  margin-left: auto;
   padding: 0.5rem 0.75rem;
   background: var(--theme-surface-well);
   border: 1px solid var(--theme-border);

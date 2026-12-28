@@ -56,6 +56,70 @@ function esc(s) {
     .replace(/"/g, "&quot;");
 }
 
+const SITE_ORIGIN = "https://sketches.lmorchard.com";
+
+/**
+ * Post-process a sketch's entry HTML in dist/: inject OG/social metadata
+ * from its card.json and a minimal header bar linking back to the gallery.
+ * Sketch artifacts stay frozen in sketches/ — this only touches dist/.
+ */
+function garnishEntry(sketch) {
+  const entryName = sketch.card.entry || "index.html";
+  // Operate on the dist/ copy, never the frozen source artifact.
+  const entryPath = path.join(DIST, sketch.rel, entryName);
+  if (!fs.existsSync(entryPath)) return;
+  let html = fs.readFileSync(entryPath, "utf8");
+  if (html.includes("data-sketch-gallery")) return; // already garnished
+
+  // Strip stale source OG/social tags baked into the original artifact so
+  // the ones we inject from card.json are authoritative (crawlers use the
+  // first og:image they find).
+  html = html.replace(/<meta\b[^>]*\bproperty=["']og:[^"']*["'][^>]*>/gi, "");
+  html = html.replace(/<meta\b[^>]*\bname=["']twitter:card["'][^>]*>/gi, "");
+
+  const title = sketch.card.title || entryName;
+  const desc = sketch.card.description || "";
+  // Preview URL: absolute so social crawlers can fetch it.
+  let ogImage = "";
+  if (sketch.card.preview) {
+    ogImage = `${SITE_ORIGIN}/${sketch.rel}/${sketch.card.preview}`;
+  }
+  const ogTags = [
+    `<meta property="og:title" content="${esc(title)}">`,
+    desc ? `<meta property="og:description" content="${esc(desc)}">` : "",
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:url" content="${SITE_ORIGIN}/${sketch.rel}/${entryName}">`,
+    ogImage ? `<meta property="og:image" content="${esc(ogImage)}">` : "",
+    `<meta name="twitter:card" content="${ogImage ? "summary_large_image" : "summary"}">`,
+  ].filter(Boolean).join("\n    ");
+
+  // Header bar: identifies the page as part of the sketches outpost.
+  // Depth-crawled back to the gallery root.
+  const depth = sketch.rel.split("/").length; // e.g. 2021/balls -> 2
+  const root = "../".repeat(depth);
+  const bar = `
+  <div data-sketch-gallery style="position:fixed;top:0;left:0;right:0;z-index:9999;display:flex;align-items:center;gap:10px;padding:6px 14px;background:color-mix(in srgb, var(--theme-sheet-bg, #1e1b29) 92%, transparent);border-bottom:1px solid var(--theme-border, #353147);backdrop-filter:blur(6px);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;">
+    <a href="${root}" style="color:#50fa7b;text-decoration:none;font-weight:600;">🎨 sketches.lmorchard.com</a>
+    <span style="color:#797593;">/</span>
+    <span style="color:#b9b5ce;">${esc(title)}</span>
+    <a href="${root}" style="margin-left:auto;color:#797593;text-decoration:none;">← back to gallery</a>
+  </div>`;
+
+  if (html.includes("</head>")) {
+    html = html.replace("</head>", `    ${ogTags}\n  </head>`);
+  } else if (html.includes("<head>")) {
+    html = html.replace("<head>", `<head>\n    ${ogTags}`);
+  } else {
+    html = ogTags + "\n" + html;
+  }
+  if (html.includes("<body")) {
+    html = html.replace(/<body([^>]*)>/, (m, attrs) => `<body${attrs}>${bar}`);
+  } else {
+    html = bar + html;
+  }
+  fs.writeFileSync(entryPath, html);
+}
+
 function renderIndex(sketches) {
   // Newest first.
   const sorted = [...sketches].sort((a, b) =>
@@ -140,6 +204,10 @@ function main() {
   // vendor/ deps, wasm siblings) without the generator guessing at it. The
   // generator's only job beyond copying is rendering the index.
   copyDir(SKETCHES_DIR, DIST);
+
+  // Garnish each sketch's entry page in dist/ with OG metadata and a
+  // back-to-gallery header bar. Source artifacts stay frozen.
+  for (const s of sketches) garnishEntry(s);
 
   fs.writeFileSync(path.join(DIST, "index.html"), renderIndex(sketches));
   console.log(`built dist/ with ${sketches.length} sketches`);
