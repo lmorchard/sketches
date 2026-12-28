@@ -102,19 +102,19 @@ const DEFAULT_LAYOUT = `<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>sketches</title>
   <link rel="stylesheet" href="./site.css">
-  <link data-pagefind-filter="all" href="#" hidden>
 </head>
-<body>
+<body data-pagefind-body>
   <header>
     <h1>sketches</h1>
     <p class="sub">little web-tech &amp; generative-art explorations &mdash; {{COUNT}} sketches</p>
-    <input data-pagefind-filter="tag" id="search" type="search" placeholder="search sketches...">
+    <input id="search" type="search" placeholder="search sketches...">
   </header>
   <main>
     <ul class="gallery">
 {{CARDS}}
     </ul>
   </main>
+  <script src="./search.js"></script>
 </body>
 </html>`;
 
@@ -127,6 +127,7 @@ function main() {
     for (const f of fs.readdirSync(SITE_DIR)) {
       const s = path.join(SITE_DIR, f);
       if (fs.statSync(s).isFile()) fs.copyFileSync(s, path.join(DIST, f));
+      else if (f === "pagefind") copyDir(s, path.join(DIST, "pagefind"));
     }
   }
 

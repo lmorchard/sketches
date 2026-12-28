@@ -1,0 +1,26 @@
+{
+  "name": "sketches",
+  "version": "1.0.0",
+  "description": "A static outpost site hosting little web \"sketches\" — generative-art and web-tech explorations. Served at **sketches.lmorchard.com**.",
+  "main": "build.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lmorchard/sketches.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/lmorchard/sketches/issues"
+  },
+  "homepage": "https://github.com/lmorchard/sketches#readme",
+  "dependencies": {
+    "pagefind": "^1.6.0"
+  }
+}
