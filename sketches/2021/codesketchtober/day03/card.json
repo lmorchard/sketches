@@ -3,7 +3,7 @@
   "description": "Playing with Rust and WASM to implement Perlin noise and contour maps via Marching Squares in an attempt to sketch some kind of ground-penetrating radar for locating relics.",
   "date": "2021-10-26",
   "tags": [],
-  "preview": "sketches/2021/codesketchtober/day03/Screenshot 2021-11-17 234546.png",
+  "preview": "Screenshot 2021-11-17 234546.png",
   "source": "https://github.com/lmorchard/sketches-v01/tree/main/src/sketches/2021/codesketchtober/day03/",
   "entry": "index.html"
 }
