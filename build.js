@@ -154,9 +154,20 @@ function renderIndex(sketches) {
   const layout = fs.existsSync(layoutPath)
     ? fs.readFileSync(layoutPath, "utf8")
     : DEFAULT_LAYOUT;
+  // Substitute shared outpost fragments (nav, branding, favicon) vendored
+  // from lmorchard/outpost-design under site/fragments/. Single source of
+  // truth for the network list lives in AllOutposts(); re-vendor the
+  // fragments to pick up changes.
+  const frag = (name) => {
+    const p = path.join(SITE_DIR, "fragments", name);
+    return fs.existsSync(p) ? fs.readFileSync(p, "utf8").trim() : "";
+  };
   return layout
     .replace("{{COUNT}}", String(sorted.length))
-    .replace("{{CARDS}}", cards);
+    .replace("{{CARDS}}", cards)
+    .replaceAll("{{OUTPOST_NAV}}", frag("nav.html"))
+    .replaceAll("{{OUTPOST_BRANDING}}", frag("branding.html"))
+    .replaceAll("{{OUTPOST_FAVICON}}", frag("favicon.html"));
 }
 
 const DEFAULT_LAYOUT = `<!DOCTYPE html>
