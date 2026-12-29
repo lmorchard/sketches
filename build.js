@@ -166,12 +166,29 @@ function garnishEntry(sketch) {
         markStats();
         markFixed();
       }
+      // stats.js / tweakpane are created by deferred ES modules that
+      // append their DOM *after* load — a fixed timer can fire before
+      // they exist. Watch for node additions and re-run on each one.
+      var observer = new MutationObserver(function (mutations) {
+        if (mutations.some(function (m) { return m.addedNodes.length > 0; })) {
+          mark();
+        }
+      });
+      function watchBody() {
+        if (document.body) {
+          observer.observe(document.body, {childList: true, subtree: true});
+        } else {
+          setTimeout(watchBody, 20);
+        }
+      }
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () { setTimeout(mark, 30); });
       } else {
         setTimeout(mark, 30);
       }
       setTimeout(mark, 400);
+      setTimeout(mark, 1200);
+      watchBody();
     })();
   </script>`;
 
