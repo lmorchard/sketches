@@ -125,26 +125,81 @@ function garnishEntry(sketch) {
     body { margin: 0; }
     [data-sketch-gallery-fixed] { top: calc(var(--sg-bar-h, 30px) + var(--sg-el-top, 0px)) !important; }
   </style>`;
-  // Mark full-viewport elements with a tiny runtime pass (CSS alone can't
-  // match "fixed AND near the top"): anything fixed/absolute with a top
-  // edge under the bar gets [data-sketch-gallery-fixed], which the style
-  // above offsets via calc, preserving its own intended top value.
+  // Marker script: handles the three layout cases a static bar creates.
+  // 1. fixed/absolute elements pinned near the top get offset past the bar
+  //    via calc (preserving their intended top).
+  // 2. viewport-height elements (100vh canvases) shrink by the bar height
+  //    so total flow doesn't exceed the viewport — otherwise the bar's
+  //    height becomes a scrollbar.
+  // 3. after either adjustment, a resize event fires so sketches that read
+  //    innerHeight/clientHeight re-render at the new size.
   const markerScript = `
   <script data-sketch-gallery-marker>
     (function () {
       var BAR_H = 30;
+      var resized = false;
+      function notifyResize() {
+        if (resized) return;
+        resized = true;
+        window.dispatchEvent(new Event('resize'));
+      }
       function mark() {
+        var changed = false;
         document.querySelectorAll('body *').forEach(function (el) {
           if (el.hasAttribute('data-sketch-gallery')) return;
           var cs = getComputedStyle(el);
-          if (cs.position !== 'fixed' && cs.position !== 'absolute') return;
-          if (el.hasAttribute('data-sketch-gallery-fixed')) return;
-          var top = parseFloat(cs.top);
-          if (!isNaN(top) && top >= 0 && top < BAR_H) {
-            el.style.setProperty('--sg-el-top', cs.top);
-            el.setAttribute('data-sketch-gallery-fixed', '');
+          // Case 1: fixed/absolute pinned near the top.
+          if (cs.position === 'fixed' || cs.position === 'absolute') {
+            if (!el.hasAttribute('data-sketch-gallery-fixed')) {
+              var top = parseFloat(cs.top);
+              if (!isNaN(top) && top >= 0 && top < BAR_H) {
+                el.style.setProperty('--sg-el-top', cs.top);
+                el.setAttribute('data-sketch-gallery-fixed', '');
+                changed = true;
+              }
+            }
+          }
+          // Case 2: viewport-height elements shrink by the bar height.
+          // Covers fixed px heights too (100vh often resolves to a
+          // computed px value) and min-height declarations (.container
+          // layouts sized min-height:100vh).
+          if (!el.hasAttribute('data-sketch-gallery-vh')) {
+            var innerH = window.innerHeight;
+            var shrunk = false;
+            var h = parseFloat(cs.height);
+            if (!isNaN(h) && Math.abs(h - innerH) < 2) {
+              el.style.height = 'calc(100vh - ' + BAR_H + 'px)';
+              shrunk = true;
+            }
+            var mh = parseFloat(cs.minHeight);
+            if (!isNaN(mh) && Math.abs(mh - innerH) < 2) {
+              el.style.minHeight = 'calc(100vh - ' + BAR_H + 'px)';
+              shrunk = true;
+            }
+            if (shrunk) {
+              el.setAttribute('data-sketch-gallery-vh', '');
+              changed = true;
+            }
+          }
+          // Case 3: elements taller than the available space get capped
+          // and made internally scrollable, so a full-page layout (e.g.
+          // a sidebar of controls taller than the viewport) doesn't push
+          // the document past the window. Only touches elements that are
+          // already non-scrolling and genuinely overflow.
+          if (!el.hasAttribute('data-sketch-gallery-cap')) {
+            var avail = window.innerHeight - BAR_H;
+            var r = el.getBoundingClientRect();
+            if (r.height > avail + 2 && r.height > 100 && cs.position !== 'fixed') {
+              if (cs.overflowY === 'visible') {
+                el.style.maxHeight = avail + 'px';
+                el.style.overflowY = 'auto';
+                el.setAttribute('data-sketch-gallery-cap', '');
+                changed = true;
+              }
+            }
           }
         });
+        if (changed) notifyResize();
       }
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () { setTimeout(mark, 30); });
