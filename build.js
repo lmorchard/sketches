@@ -99,107 +99,56 @@ function garnishEntry(sketch) {
     `<meta name="twitter:card" content="${ogImage ? "summary_large_image" : "summary"}">`,
   ].filter(Boolean).join("\n    ");
 
-  // Header bar: a single static bar that pushes the whole page down,
-  // rather than floating over content. The bar sets --sg-bar-h on <html>;
-  // injected CSS below applies it to body padding and to any full-viewport
-  // element (fixed/absolute) whose top edge would otherwise sit under it.
+  // Header bar: a fixed overlay strip pinned to the top of the viewport.
+  // Being out of flow, it cannot displace canvases (no scrollbar) or
+  // squash controls; the marker script offsets top-pinned overlays past
+  // it and nudges scrollable pages down by its height.
   const depth = sketch.rel.split("/").length; // e.g. 2021/balls -> 2
   const root = "../".repeat(depth);
   const bar = `
-  <div data-sketch-gallery style="display:flex;align-items:center;gap:10px;padding:6px 14px;background:color-mix(in srgb, var(--theme-sheet-bg, #1e1b29) 92%, transparent);border-bottom:1px solid var(--theme-border, #353147);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;">
+  <div data-sketch-gallery style="position:fixed;top:0;left:0;right:0;z-index:999999;display:flex;align-items:center;gap:10px;padding:6px 14px;background:color-mix(in srgb, var(--theme-sheet-bg, #1e1b29) 92%, transparent);border-bottom:1px solid var(--theme-border, #353147);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;">
     <a href="${root}" style="color:#50fa7b;text-decoration:none;font-weight:600;">🎨 sketches.lmorchard.com</a>
     <span style="color:#797593;">/</span>
     <span style="color:#b9b5ce;">${esc(title)}</span>
     <a href="${root}" style="margin-left:auto;color:#797593;text-decoration:none;">← back to gallery</a>
   </div>`;
 
-  // Offset rule for absolutely/fixed positioned full-viewport elements
-  // (tweakpane at top:8px, v03 controls at top:30px): the marker pass tags
-  // them and this calc() raises them past the bar, preserving their own
-  // intended top. NOTE: no body padding here — the bar is static in flow,
-  // so normal content already sits below it; padding would displace the
-  // bar itself and absolutely-positioned elements ignore body padding
-  // entirely anyway.
+  // body margin reset only — the bar is fixed, so no padding or height
+  // games: those displace or squash content. Overlays pinned near the top
+  // are offset via the calc() rule below.
   const offsetCss = `
   <style data-sketch-gallery-offset>
     body { margin: 0; }
     [data-sketch-gallery-fixed] { top: calc(var(--sg-bar-h, 30px) + var(--sg-el-top, 0px)) !important; }
   </style>`;
-  // Marker script: handles the three layout cases a static bar creates.
-  // 1. fixed/absolute elements pinned near the top get offset past the bar
-  //    via calc (preserving their intended top).
-  // 2. viewport-height elements (100vh canvases) shrink by the bar height
-  //    so total flow doesn't exceed the viewport — otherwise the bar's
-  //    height becomes a scrollbar.
-  // 3. after either adjustment, a resize event fires so sketches that read
-  //    innerHeight/clientHeight re-render at the new size.
+  // Marker script: nudges *small* top-pinned overlays (tweakpane at
+  // top:8px, v03 controls at top:30px) down past the bar via calc(),
+  // preserving each one's intended offset. Height guard: an element
+  // whose rendered height is near the viewport (a canvas or its wrapper,
+  // e.g. #main at height:100%) is NOT shifted — pushing it down would
+  // add the bar's height to the scroll height and create a scrollbar.
+  // Those full-viewport sketches simply let the bar float over the top
+  // edge of the canvas. No height changes anywhere: nothing squashed.
   const markerScript = `
   <script data-sketch-gallery-marker>
     (function () {
       var BAR_H = 30;
-      var resized = false;
-      function notifyResize() {
-        if (resized) return;
-        resized = true;
-        window.dispatchEvent(new Event('resize'));
-      }
       function mark() {
-        var changed = false;
+        var innerH = window.innerHeight;
         document.querySelectorAll('body *').forEach(function (el) {
           if (el.hasAttribute('data-sketch-gallery')) return;
+          if (el.hasAttribute('data-sketch-gallery-fixed')) return;
           var cs = getComputedStyle(el);
-          // Case 1: fixed/absolute pinned near the top.
-          if (cs.position === 'fixed' || cs.position === 'absolute') {
-            if (!el.hasAttribute('data-sketch-gallery-fixed')) {
-              var top = parseFloat(cs.top);
-              if (!isNaN(top) && top >= 0 && top < BAR_H) {
-                el.style.setProperty('--sg-el-top', cs.top);
-                el.setAttribute('data-sketch-gallery-fixed', '');
-                changed = true;
-              }
-            }
-          }
-          // Case 2: viewport-height elements shrink by the bar height.
-          // Covers fixed px heights too (100vh often resolves to a
-          // computed px value) and min-height declarations (.container
-          // layouts sized min-height:100vh).
-          if (!el.hasAttribute('data-sketch-gallery-vh')) {
-            var innerH = window.innerHeight;
-            var shrunk = false;
-            var h = parseFloat(cs.height);
-            if (!isNaN(h) && Math.abs(h - innerH) < 2) {
-              el.style.height = 'calc(100vh - ' + BAR_H + 'px)';
-              shrunk = true;
-            }
-            var mh = parseFloat(cs.minHeight);
-            if (!isNaN(mh) && Math.abs(mh - innerH) < 2) {
-              el.style.minHeight = 'calc(100vh - ' + BAR_H + 'px)';
-              shrunk = true;
-            }
-            if (shrunk) {
-              el.setAttribute('data-sketch-gallery-vh', '');
-              changed = true;
-            }
-          }
-          // Case 3: elements taller than the available space get capped
-          // and made internally scrollable, so a full-page layout (e.g.
-          // a sidebar of controls taller than the viewport) doesn't push
-          // the document past the window. Only touches elements that are
-          // already non-scrolling and genuinely overflow.
-          if (!el.hasAttribute('data-sketch-gallery-cap')) {
-            var avail = window.innerHeight - BAR_H;
-            var r = el.getBoundingClientRect();
-            if (r.height > avail + 2 && r.height > 100 && cs.position !== 'fixed') {
-              if (cs.overflowY === 'visible') {
-                el.style.maxHeight = avail + 'px';
-                el.style.overflowY = 'auto';
-                el.setAttribute('data-sketch-gallery-cap', '');
-                changed = true;
-              }
-            }
+          if (cs.position !== 'fixed' && cs.position !== 'absolute') return;
+          var r = el.getBoundingClientRect();
+          // skip viewport-sized elements — the bar floats over them
+          if (r.height > innerH - BAR_H - 2) return;
+          var top = parseFloat(cs.top);
+          if (!isNaN(top) && top >= 0 && top < BAR_H) {
+            el.style.setProperty('--sg-el-top', cs.top);
+            el.setAttribute('data-sketch-gallery-fixed', '');
           }
         });
-        if (changed) notifyResize();
       }
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () { setTimeout(mark, 30); });
