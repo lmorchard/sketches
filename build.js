@@ -133,15 +133,20 @@ function garnishEntry(sketch) {
     (function () {
       var BAR_H = 30;
       function markStats() {
-        document.querySelectorAll('body > div').forEach(function (el) {
+        // stats.js sizes its canvases as 80*dpr × 48*dpr (device
+        // pixels), so attribute width varies with display scaling.
+        // Match on computed CSS size (always 80x48 px) instead.
+        document.querySelectorAll('canvas').forEach(function (c) {
+          var cs = getComputedStyle(c);
+          if (parseFloat(cs.width) !== 80 || parseFloat(cs.height) !== 48) return;
+          var el = c.parentElement;
+          if (!el || el.tagName !== 'DIV') return;
           if (el.hasAttribute('data-sketch-gallery-stats')) return;
-          var c = el.querySelector('canvas[width="80"][height="48"]');
-          if (c && (el.style.position === 'absolute' || getComputedStyle(el).position === 'absolute')) {
-            var curTop = parseFloat(el.style.top || getComputedStyle(el).top);
-            if (!isNaN(curTop)) {
-              el.style.top = (curTop + BAR_H) + 'px';
-              el.setAttribute('data-sketch-gallery-stats', '');
-            }
+          if (el.style.position !== 'absolute' && getComputedStyle(el).position !== 'absolute') return;
+          var curTop = parseFloat(el.style.top || getComputedStyle(el).top);
+          if (!isNaN(curTop)) {
+            el.style.top = (curTop + BAR_H) + 'px';
+            el.setAttribute('data-sketch-gallery-stats', '');
           }
         });
       }
