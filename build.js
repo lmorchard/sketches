@@ -114,34 +114,46 @@ function garnishEntry(sketch) {
   </div>`;
 
   // body margin reset only — the bar is fixed, so no padding or height
-  // games: those displace or squash content. Overlays pinned near the top
-  // are offset via the calc() rule below.
+  // games: those displace or squash content. Tweakpane (.tp-dfwv) is shifted
+  // as a single outer box; its internals must never be touched.
   const offsetCss = `
   <style data-sketch-gallery-offset>
     body { margin: 0; }
+    .tp-dfwv { top: calc(var(--sg-bar-h, 30px) + 8px) !important; }
     [data-sketch-gallery-fixed] { top: calc(var(--sg-bar-h, 30px) + var(--sg-el-top, 0px)) !important; }
   </style>`;
-  // Marker script: nudges *small* top-pinned overlays (tweakpane at
-  // top:8px, v03 controls at top:30px) down past the bar via calc(),
-  // preserving each one's intended offset. Height guard: an element
-  // whose rendered height is near the viewport (a canvas or its wrapper,
-  // e.g. #main at height:100%) is NOT shifted — pushing it down would
-  // add the bar's height to the scroll height and create a scrollbar.
-  // Those full-viewport sketches simply let the bar float over the top
-  // edge of the canvas. No height changes anywhere: nothing squashed.
+  // Marker script:
+  // 1. Shifts stats.js panels (direct body children containing canvas 80x48)
+  //    down by BAR_H, preserving the spacing between draw/update panels.
+  // 2. Shifts true fixed-position overlays near the top (excluding
+  //    full-viewport backdrops and tweakpane internals).
+  // Absolute-positioned content (#main, canvases) is never touched.
   const markerScript = `
   <script data-sketch-gallery-marker>
     (function () {
       var BAR_H = 30;
-      function mark() {
+      function markStats() {
+        document.querySelectorAll('body > div').forEach(function (el) {
+          if (el.hasAttribute('data-sketch-gallery-stats')) return;
+          var c = el.querySelector('canvas[width="80"][height="48"]');
+          if (c && (el.style.position === 'absolute' || getComputedStyle(el).position === 'absolute')) {
+            var curTop = parseFloat(el.style.top || getComputedStyle(el).top);
+            if (!isNaN(curTop)) {
+              el.style.top = (curTop + BAR_H) + 'px';
+              el.setAttribute('data-sketch-gallery-stats', '');
+            }
+          }
+        });
+      }
+      function markFixed() {
         var innerH = window.innerHeight;
         document.querySelectorAll('body *').forEach(function (el) {
           if (el.hasAttribute('data-sketch-gallery')) return;
           if (el.hasAttribute('data-sketch-gallery-fixed')) return;
+          if (el.closest('.tp-dfwv')) return;
           var cs = getComputedStyle(el);
-          if (cs.position !== 'fixed' && cs.position !== 'absolute') return;
+          if (cs.position !== 'fixed') return;
           var r = el.getBoundingClientRect();
-          // skip viewport-sized elements — the bar floats over them
           if (r.height > innerH - BAR_H - 2) return;
           var top = parseFloat(cs.top);
           if (!isNaN(top) && top >= 0 && top < BAR_H) {
@@ -149,6 +161,10 @@ function garnishEntry(sketch) {
             el.setAttribute('data-sketch-gallery-fixed', '');
           }
         });
+      }
+      function mark() {
+        markStats();
+        markFixed();
       }
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () { setTimeout(mark, 30); });

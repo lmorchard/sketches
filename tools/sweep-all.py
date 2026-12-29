@@ -2,7 +2,8 @@ from playwright.sync_api import sync_playwright
 import json
 
 entries = [
-    "2021/balls", "2021/codesketchtober/day03", "2021/codesketchtober/day04",
+    "2021/balls", "2021/codesketchtober/day01", "2021/codesketchtober/day02",
+    "2021/codesketchtober/day03", "2021/codesketchtober/day04",
     "2021/codesketchtober/day05", "2021/codesketchtober/day16",
     "2021/fonts", "2021/hackcombat", "2021/nodes", "2021/p5-play",
     "2021/sprites", "2021/vector-avatars", "2021/wasm-play",
