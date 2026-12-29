@@ -258,7 +258,6 @@ function renderIndex(sketches) {
   return layout
     .replace("{{COUNT}}", String(sorted.length))
     .replace("{{CARDS}}", cards)
-    .replaceAll("{{OUTPOST_NAV}}", frag("nav.html"))
     .replaceAll("{{OUTPOST_BRANDING}}", frag("branding.html"))
     .replaceAll("{{OUTPOST_FAVICON}}", frag("favicon.html"));
 }
